@@ -30,22 +30,6 @@ export interface ProfessionalCard {
 
 export const PERSONAL_PROJECTS: PersonalProject[] = [
   {
-    name: 'Claim Checker',
-    category: 'AI Evaluation · Grounding Checks',
-    previewBg: '#0B0B0F',
-    status: 'completed',
-    summary: 'Tells a supported answer from a confident wrong one: give it a reference text and an AI answer, and it labels each claim SUPPORTED, PARTIAL or NOT_SUPPORTED, with the evidence it matched. Deterministic, standard-library Python, no API.',
-    highlights: [
-      'Checks word overlap, number and unit pairs, and negation, so "accidental damage is covered" is rejected against a reference that says it is not',
-      'Two known failures (paraphrases, and a made-up claim that shares subject words) are kept as expected-failure tests instead of being tuned away',
-      '19 tests, including evaluation cases run one by one; the README records what it gets wrong and what to change next',
-    ],
-    tech: ['Python', 'unittest', 'Evals', 'Heuristics', 'CLI'],
-    link: 'https://github.com/Sylvo6642/claim-checker',
-    linkLabel: 'GitHub',
-    liveUrl: '/projects/ClaimChecker/',
-  },
-  {
     name: 'FileMind AI',
     category: 'AI Engineering · RAG & Tool Calling',
     previewBg: '#0B0B0F',
