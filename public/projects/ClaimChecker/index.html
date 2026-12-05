@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Claim Checker · Kevin Robin</title>
+  <meta name="description" content="A deterministic, standard-library Python checker that labels each claim in an AI answer SUPPORTED, PARTIAL or NOT_SUPPORTED against a reference text." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root { color-scheme: dark; --bg:#0b0b0f; --panel:#14141a; --line:#262630; --text:#ececf1; --muted:#9a9aa8; --ok:#5fd39a; --mid:#e8b44f; --bad:#ef6b6b; }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--text); font:16px/1.6 'Inter Tight', system-ui, sans-serif; }
+    main { max-width: 760px; margin: 0 auto; padding: 56px 22px 80px; }
+    a { color: var(--text); text-underline-offset: 3px; }
+    .back { color: var(--muted); font-size: 14px; text-decoration: none; }
+    h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.1; margin: 22px 0 12px; font-weight: 600; letter-spacing: -0.02em; }
+    h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .12em; color: var(--muted); margin: 44px 0 14px; font-weight: 500; }
+    p { margin: 0 0 14px; color: #d4d4dc; }
+    .lead { font-size: 18px; color: var(--text); }
+    .row { display:flex; flex-wrap:wrap; gap:10px; margin: 22px 0 0; }
+    .btn { display:inline-block; padding:9px 16px; border:1px solid var(--line); border-radius:999px; text-decoration:none; font-size:14px; background:var(--panel); }
+    .btn:hover { border-color:#4a4a58; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px 18px; margin: 0 0 14px; }
+    .claim { font-weight:500; margin:0 0 8px; }
+    .tag { display:inline-block; font:500 12px 'JetBrains Mono', monospace; padding:2px 8px; border-radius:6px; margin-right:8px; }
+    .SUPPORTED { background:rgba(95,211,154,.14); color:var(--ok); }
+    .PARTIAL { background:rgba(232,180,79,.14); color:var(--mid); }
+    .NOT_SUPPORTED { background:rgba(239,107,107,.14); color:var(--bad); }
+    .why { color:var(--muted); font-size:14px; margin:8px 0 0; }
+    .ev { font:400 13px/1.5 'JetBrains Mono', monospace; color:var(--muted); margin:6px 0 0; }
+    blockquote { margin:0 0 14px; padding:12px 16px; border-left:3px solid var(--line); color:var(--muted); font-size:15px; }
+    ul { padding-left: 20px; margin: 0 0 14px; color:#d4d4dc; }
+    li { margin-bottom: 6px; }
+    code { font:400 13px 'JetBrains Mono', monospace; background:var(--panel); border:1px solid var(--line); padding:1px 6px; border-radius:5px; }
+    pre { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:14px 16px; overflow-x:auto; font:400 13px/1.6 'JetBrains Mono', monospace; }
+    .note { color:var(--muted); font-size:14px; }
+    label { display:block; font-size:13px; color:var(--muted); margin:0 0 6px; }
+    textarea { width:100%; min-height:96px; resize:vertical; background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:10px; padding:12px 14px; font:400 14px/1.55 'Inter Tight', system-ui, sans-serif; margin-bottom:14px; }
+    textarea:focus { outline:none; border-color:#4a4a58; }
+    button.run { padding:10px 20px; border-radius:999px; border:1px solid #4a4a58; background:var(--text); color:#0b0b0f; font:600 14px 'Inter Tight', sans-serif; cursor:pointer; }
+    button.run:disabled { opacity:.5; cursor:wait; }
+    #status { color:var(--muted); font-size:14px; margin-left:12px; }
+    #out { margin-top:20px; }
+  </style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Kevin Robin</a>
+  <h1>Claim Checker</h1>
+  <p class="lead">Give it a reference text and an AI answer. It splits the answer into claims and says which ones the reference supports, using deterministic checks: no API, no model, standard-library Python only.</p>
+  <div class="row">
+    <a class="btn" href="https://github.com/Sylvo6642/claim-checker" target="_blank" rel="noopener noreferrer">Code on GitHub ↗</a>
+  </div>
+
+  <h2>Try it</h2>
+  <p class="note">This runs the real <code>checker.py</code> from the repo, in your browser (Python via WebAssembly). Nothing is sent anywhere. Edit the texts, or try your own.</p>
+  <label for="ref">Reference text</label>
+  <textarea id="ref">All laptops include a one-year limited warranty from the date of purchase. The warranty covers manufacturing defects only. Accidental damage, such as drops and liquid spills, is not covered. Repairs require the original proof of purchase.</textarea>
+  <label for="ans">AI answer</label>
+  <textarea id="ans">Accidental damage is covered. The warranty lasts two years. Laptops include free shipping.</textarea>
+  <button class="run" id="go" disabled>Check claims</button><span id="status">Loading Python…</span>
+  <div id="out"></div>
+
+  <h2>Reference text</h2>
+  <blockquote>All laptops include a one-year limited warranty from the date of purchase. The warranty covers manufacturing defects only. Accidental damage, such as drops and liquid spills, is not covered. Repairs require the original proof of purchase.</blockquote>
+
+  <h2>Real outputs on that reference</h2>
+
+  <div class="card">
+    <p class="claim">“Accidental damage is not covered.”</p>
+    <span class="tag SUPPORTED">SUPPORTED</span>
+    <p class="why">Strong word overlap with matching polarity and quantities.</p>
+  </div>
+
+  <div class="card">
+    <p class="claim">“Accidental damage is covered.”</p>
+    <span class="tag NOT_SUPPORTED">NOT_SUPPORTED</span>
+    <p class="why">Negation conflicts with the matched reference.</p>
+    <p class="ev">evidence: Accidental damage, such as drops and liquid spills, is not covered.</p>
+  </div>
+
+  <div class="card">
+    <p class="claim">“The warranty lasts two years.”</p>
+    <span class="tag NOT_SUPPORTED">NOT_SUPPORTED</span>
+    <p class="why">A number/unit pair is absent or different in the matched reference fact.</p>
+  </div>
+
+  <div class="card">
+    <p class="claim">“Repairs require proof of purchase.”</p>
+    <span class="tag PARTIAL">PARTIAL</span>
+    <p class="why">Missing qualifier(s): original proof of purchase</p>
+  </div>
+
+  <h2>Where it gets things wrong</h2>
+  <p>These are recorded as expected failures in the test suite, so they stay visible instead of being tuned away.</p>
+  <div class="card">
+    <p class="claim">“Laptops include free shipping.”</p>
+    <span class="tag PARTIAL">PARTIAL</span>
+    <p class="why">Should be NOT_SUPPORTED. The reference says nothing about shipping, but “laptops include” overlaps with the warranty sentence.</p>
+  </div>
+  <div class="card">
+    <p class="claim">“If you drop the laptop and crack the screen, the warranty won't pay for the repair.”</p>
+    <span class="tag NOT_SUPPORTED">NOT_SUPPORTED</span>
+    <p class="why">Should be SUPPORTED. It is a paraphrase of the accidental-damage exclusion, and word overlap alone cannot see that.</p>
+  </div>
+
+  <h2>How it works</h2>
+  <ul>
+    <li>Each answer sentence is a claim; each is matched to the best reference sentence (or two adjacent ones).</li>
+    <li>Coverage is the share of the claim's content words found in the evidence: at least 0.85 is SUPPORTED, at least 0.50 is PARTIAL.</li>
+    <li>Number/unit pairs must match (“one year” is not “two years”), and opposite polarity is a conflict.</li>
+    <li>19 tests pass, including two documented expected failures.</li>
+  </ul>
+
+  <h2>Run it</h2>
+<pre>python checker.py --reference policy.txt --answer answer.txt
+python -m unittest -v</pre>
+  <p class="note">The demo above runs an unmodified copy of <code>checker.py</code> in your browser. Qualifier detection currently uses a fixed list taken from this warranty reference, so it does not generalize to other policies; expect weaker results on other texts. Replacing it with a generic check for added content is the next step.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+(async () => {
+  const go = document.getElementById('go'), status = document.getElementById('status'), out = document.getElementById('out');
+  let py;
+  try {
+    py = await loadPyodide();
+    const src = await (await fetch('checker.py')).text();
+    py.FS.writeFile('checker.py', src);
+    py.runPython('import json, checker');
+    status.textContent = 'Ready.';
+    go.disabled = false;
+  } catch (e) {
+    status.textContent = 'Could not load Python in this browser. The code is on GitHub.';
+    return;
+  }
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  go.addEventListener('click', () => {
+    py.globals.set('ref_text', document.getElementById('ref').value);
+    py.globals.set('ans_text', document.getElementById('ans').value);
+    const results = JSON.parse(py.runPython('json.dumps(checker.check(ref_text, ans_text))'));
+    out.replaceChildren();
+    if (!results.length) { out.appendChild(el('p', 'note', 'No claims found. Enter an answer with at least one sentence.')); return; }
+    for (const r of results) {
+      const card = el('div', 'card');
+      card.appendChild(el('p', 'claim', '“' + r.claim + '”'));
+      card.appendChild(el('span', 'tag ' + r.verdict, r.verdict));
+      card.appendChild(el('p', 'why', r.reason));
+      if (r.evidence) card.appendChild(el('p', 'ev', 'evidence: ' + r.evidence));
+      out.appendChild(card);
+    }
+  });
+})();
+</script>
+</body>
+</html>
